@@ -23,7 +23,7 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: 'handgame-battle',
+      name: 'daoist-duel-battle',
       configureServer: enableBattle,
       configurePreviewServer: enableBattle,
     },
