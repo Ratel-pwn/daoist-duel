@@ -30,7 +30,7 @@ export default defineConfig({
   ],
   server: {
     host: '0.0.0.0',
-    port: 3000,
+    port: 3100,
     https: getHttpsOptions(),
     fs: { deny: ['.env', '.env.*', '*.{crt,pem,pfx,key}', '**/.git/**', '**/.lan/**'] },
   },

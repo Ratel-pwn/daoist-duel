@@ -107,6 +107,32 @@ class AudioSynthesizer {
     osc.stop(t + 0.3);
   }
 
+  public playSpellImpact(type: ElementType) {
+    if(!this.ctx || !this.gainNode || this.ctx.state!=="running") return;
+    const ctx=this.ctx, bus=this.gainNode, now=ctx.currentTime;
+    function tone(shape:OscillatorType,from:number,to:number,delay:number,duration:number,volume:number){
+      const t=now+delay,osc=ctx.createOscillator(),env=ctx.createGain();
+      osc.type=shape;
+      osc.frequency.setValueAtTime(from,t);osc.frequency.exponentialRampToValueAtTime(to,t+duration);
+      env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(volume,t+.012);
+      env.gain.exponentialRampToValueAtTime(.0001,t+duration);
+      osc.connect(env).connect(bus);osc.start(t);osc.stop(t+duration+.012);
+      osc.onended=()=>{osc.disconnect();env.disconnect();};
+    }
+    tone('sine',type===ElementType.EARTH?104:82,37,0,.43,.13);
+    if(type===ElementType.MOON){
+      for(const [i,hz] of [247,370,554].entries())tone('sine',hz*1.03,hz,i*.035,.82,.044);
+    }else if(type===ElementType.THUNDER){
+      tone('triangle',1240,110,.01,.11,.075);tone('triangle',470,73,.085,.26,.07);
+    }else if(type===ElementType.WIND){
+      tone('sine',620,230,0,.31,.052);tone('sine',770,310,.07,.39,.035);
+    }else if(type===ElementType.EARTH){
+      for(let i=0;i<3;i++)tone('triangle',260-i*32,57,i*.07,.17,.06);
+    }else{
+      tone('triangle',228,46,0,.39,.10);
+    }
+  }
+
   public playSkillSound(type: ElementType) {
     this.ensureContext();
     if (!this.ctx || !this.gainNode) return;

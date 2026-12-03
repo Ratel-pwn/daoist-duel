@@ -1,0 +1,56 @@
+.hand-detector {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #10232e;
+  color: #f5e7c9;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.hand-detector-preview,
+.hand-detector-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+
+.hand-detector-info {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2px 4px;
+  background: #0a1a25c9;
+  text-align: center;
+}
+
+.hand-detector[data-camera-state="offline"] {
+  max-width: 18em;
+  background: transparent;
+}
+
+.hand-detector[data-camera-state="offline"] .hand-detector-info {
+  position: relative;
+  background: transparent;
+}
+
+.hand-detector-recovery {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  margin-top: 3px;
+}
+
+.hand-detector-recovery button {
+  padding: 2px 5px;
+  color: #fff3d7;
+  background: #223a44;
+  border: 1px solid #b4a689;
+  font: inherit;
+}
