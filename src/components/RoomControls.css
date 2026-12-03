@@ -1,0 +1,12 @@
+.room-controls,.room-controls form{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.room-controls{min-width:0;font-size:14px}
+.room-controls form{flex-wrap:nowrap;gap:3px}
+.room-controls input{box-sizing:border-box;width:7.7em;font:inherit;padding:8px;color:#fff1db;background:#10232e;border:1px solid #cabfa46b}
+.room-controls input::placeholder{color:#ccbea7}
+.room-info{display:flex;flex-direction:column;gap:2px;margin-right:8px}
+.room-info strong{font-weight:600;letter-spacing:.08em}
+.room-info span{color:#dbceaf;font-size:12px}
+@media(max-width:760px){
+  .room-controls,.room-controls button,.room-controls input{font-size:12px}
+  .room-controls button,.room-controls input{padding:6px}
+}

@@ -13,6 +13,7 @@ import {createEyeCamera} from './EyeCamera';
 import {sealNames} from './handSeals';
 import {lightDuel} from './DuelLighting';
 import {audioService} from '../services/audioService';
+import type {BattleCast} from '../services/useBattleRoom';
 
 export interface Duel { hp:number; enemy:number; warning:boolean; notice:string; result:string }
 export const opening:Duel={hp:100,enemy:100,warning:false,notice:'',result:''};
@@ -73,6 +74,7 @@ function createImpact(scene:T.Scene){
   root.visible=false;scene.add(root);
   let birth=-Infinity;
   return {
+    clear(){birth=-Infinity;root.visible=false;},
     burst(now:number,position:T.Vector3,color:number){
       root.position.copy(position);material.color.setHex(color).multiplyScalar(3);birth=now;
     },
@@ -87,14 +89,17 @@ function createImpact(scene:T.Scene){
 type RivalPhase='waiting'|'charging'|'flying'|'countered';
 interface ArenaProps {
   skill:Skill|null; charge:Skill|null; seal:Gesture; cameraCast:boolean; castId?:number; paused?:boolean;
+  matchKey:string; battleCasts?:BattleCast[]; enemyDefeated?:boolean;
   onChange:(duel:Duel)=>void;
 }
 
-export default function Arena({skill,charge,seal,cameraCast,castId,paused=false,onChange}:ArenaProps) {
+export default function Arena({skill,charge,seal,cameraCast,castId,paused=false,matchKey,battleCasts,enemyDefeated,onChange}:ArenaProps) {
   const host=useRef<HTMLDivElement>(null);
   const sealLabel=useRef<HTMLOutputElement>(null);
-  const inputs=useRef({skill,charge,seal,cameraCast,castId,paused});
-  useEffect(()=>{inputs.current={skill,charge,seal,cameraCast,castId,paused};},[skill,charge,seal,cameraCast,castId,paused]);
+  const inputs=useRef({skill,charge,seal,cameraCast,castId,paused,matchKey,battleCasts,enemyDefeated});
+  React.useLayoutEffect(()=>{
+    inputs.current={skill,charge,seal,cameraCast,castId,paused,matchKey,battleCasts,enemyDefeated};
+  },[skill,charge,seal,cameraCast,castId,paused,matchKey,battleCasts,enemyDefeated]);
   useEffect(()=>{
     const mount=host.current!;
     const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -104,6 +109,7 @@ export default function Arena({skill,charge,seal,cameraCast,castId,paused=false,
     const pipeline=createDuelRenderer(renderer,scene,camera);
     const updateWorld=mountainTemple(scene),updateCourt=buildDaoCourt(scene);
     const spells=createDuelSpells(scene),iris=createSpellIris(scene);
+    let rivalIris:ReturnType<typeof createSpellIris>|undefined;
     const filigree=createSpellFiligree(scene),atmosphere=createSpellAtmosphere(scene);
     const player=createDaoist(false,true),rival=createDaoist(true);
     player.body.position.set(0,0,2.725);player.body.rotation.y=Math.PI;
@@ -131,6 +137,33 @@ export default function Arena({skill,charge,seal,cameraCast,castId,paused=false,
     let begin=0,releaseOffset=0,fireAt=Infinity,impactAt=Infinity;
     let pendingAttack:Skill|null=null,intercepted=false;
     const impactPoint=new T.Vector3();
+    let currentMatch=inputs.current.matchKey,consumedCasts=0;
+    let localArt:Skill|null=null,remoteArt:Skill|null=null;
+    const battleImpacts:{at:number;cast:BattleCast}[]=[];
+
+    function resetMatch(key:string){
+      currentMatch=key;consumedCasts=0;
+      Object.assign(duel,opening);publish();
+      rivalPhase='waiting';artIndex=-1;nextAttack=launchAt=nextNoticeClear=Infinity;
+      fireAt=impactAt=Infinity;pendingAttack=sequence=previous=localArt=remoteArt=null;
+      lastPlayerHit=lastEnemyHit=playerCast=rivalCast=-Infinity;
+      queuedCasts.length=battleImpacts.length=0;
+      lastCastId=0;intercepted=false;missile.group.visible=false;impact.clear();
+      // Expire the old round's particles while retaining the temple and WebGL context.
+      spells.update(60);iris.update(60);rivalIris?.update(60);filigree.update(60);atmosphere.update(60);
+    }
+
+    function showBattleCast(cast:BattleCast){
+      const caster=cast.local?player:rival;
+      caster.castOrigin.getWorldPosition(origin);
+      target.copy(cast.local?rivalChest:playerChest);
+      if(!cast.local)rivalIris??=createSpellIris(scene);
+      audioService.playSkillSound(cast.skill.element);
+      spells.cast(cast.skill,origin,target);
+      (cast.local?iris:rivalIris!).cast(cast.skill,origin,target);
+      filigree.cast(cast.skill,origin,target);atmosphere.cast(cast.skill,caster.body.position,target);
+      battleImpacts.push({at:clock+travelTime,cast});
+    }
 
     function announce(text:string,danger:boolean,expiry=Infinity){
       duel.notice=text;duel.warning=danger;nextNoticeClear=expiry;publish();
@@ -201,9 +234,19 @@ export default function Arena({skill,charge,seal,cameraCast,castId,paused=false,
     function recoil(time:number){return time<.48?.28*Math.sin(Math.PI*time/.48)*Math.exp(-3.8*time):0;}
     function draw(now:number){
       const input=inputs.current;
+      if(currentMatch!==input.matchKey)resetMatch(input.matchKey);
       const dt=input.paused?0:Math.min(.10,Math.max(0,(now-last)/1000));last=now;clock+=dt;
       let playerSeal=input.seal,rivalSeal=Gesture.NONE;
-      if(!duel.result){
+      const received=input.battleCasts;
+      if(received){
+        for(let i=consumedCasts;i<received.length;i++){
+          const cast=received[i];
+          if(cast.local){localArt=cast.skill;playerCast=clock;}
+          else{remoteArt=cast.skill;rivalCast=clock;}
+        }
+        if(localArt && clock-playerCast<.78)playerSeal=localArt.releaseGesture;
+        if(remoteArt && clock-rivalCast<.78)rivalSeal=remoteArt.releaseGesture;
+      }else if(!duel.result){
         if(clock>=nextNoticeClear)announce('',false);
         if(rivalPhase==='waiting'&&clock>=nextAttack)windUp();
         if(rivalPhase==='charging' && clock>=launchAt)releaseMissile();
@@ -235,7 +278,16 @@ export default function Arena({skill,charge,seal,cameraCast,castId,paused=false,
       player.pose(duel.result?Gesture.NONE:playerSeal,clock,dt,strokeAge,0);
       rival.pose(duel.result?Gesture.NONE:rivalSeal,clock,dt,clock-rivalCast,0);
       previous=input.skill;lastCastId=input.castId??0;
-      if(!duel.result){
+      if(received){
+        while(consumedCasts<received.length)showBattleCast(received[consumedCasts++]);
+        while(battleImpacts.length && battleImpacts[0].at<=clock){
+          const {cast}=battleImpacts.shift()!;
+          if(cast.local)lastEnemyHit=clock;
+          else lastPlayerHit=clock;
+          impact.burst(clock,cast.local?rivalChest:playerChest,new T.Color(cast.skill.color).getHex());
+          audioService.playSpellImpact(cast.skill.element);
+        }
+      }else if(!duel.result){
         if(rivalPhase==='charging'){
           rival.castOrigin.getWorldPosition(missile.group.position);
           missile.group.scale.setScalar(.25+.38*(1-(launchAt-clock)/2.1));
@@ -248,10 +300,10 @@ export default function Arena({skill,charge,seal,cameraCast,castId,paused=false,
       if(castRing.visible){castRing.material.color.set(input.charge!.color);castRing.scale.setScalar(1+.07*Math.sin(clock*7));}
       rival.body.rotation.x=-recoil(clock-lastEnemyHit);
       player.body.rotation.x=.20*recoil(clock-lastPlayerHit);
-      rival.body.rotation.z=duel.enemy===0?.65:0;
+      rival.body.rotation.z=(received?input.enemyDefeated:duel.enemy===0)?.65:0;
       impact.update(clock);
-      spells.update(dt);iris.update(dt);filigree.update(dt);atmosphere.update(dt);
-      updateCourt(clock);updateWorld(clock,rivalPhase!=='waiting'||pendingAttack!==null);
+      spells.update(dt);iris.update(dt);rivalIris?.update(dt);filigree.update(dt);atmosphere.update(dt);
+      updateCourt(clock);updateWorld(clock,rivalPhase!=='waiting'||pendingAttack!==null||battleImpacts.length>0);
       const shown=duel.result?Gesture.NONE:playerSeal;
       if(lastSeal!==shown){
         lastSeal=shown;
@@ -262,7 +314,7 @@ export default function Arena({skill,charge,seal,cameraCast,castId,paused=false,
     frame=requestAnimationFrame(draw);
     return ()=>{
       cancelAnimationFrame(frame);observer.disconnect();view.dispose();
-      spells.dispose();atmosphere.dispose();iris.dispose();filigree.dispose();
+      spells.dispose();atmosphere.dispose();iris.dispose();rivalIris?.dispose();filigree.dispose();
       pipeline.dispose();disposeLights();missile.dispose();
       const resources=new Set<{dispose:()=>void}>();
       scene.traverse(o=>{

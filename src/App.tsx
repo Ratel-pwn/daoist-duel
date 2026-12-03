@@ -1,297 +1,152 @@
-
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { io, type Socket } from 'socket.io-client';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import Arena, {opening} from './components/Arena';
 import HandDetector from './components/HandDetector';
-import ParticleSystem, { ParticleSystemHandle } from './components/ParticleSystem';
-import HelpModal from './components/HelpModal';
-import { Gesture, SKILLS, Skill, CombatLog, ElementType } from './types';
-import { audioService } from './services/audioService';
+import RoomControls from './components/RoomControls';
+import {useBattleRoom} from './services/useBattleRoom';
+import {Gesture, SKILLS, Skill} from './types';
+import {audioService} from './services/audioService';
+import './components/Arena.css';
 
-type GameState = 'IDLE' | 'CHARGING' | 'READY' | 'CASTING' | 'STUNNED';
+const titles=['离火诀','引雷诀','斗星诀','太阴诀','巽风诀','镇岳诀'];
+const signs=['双手合十 2 秒，再用双手围成三角','握拳半秒，再将食指与中指并拢伸直','握拳 2 秒，再一手握拳、一手出剑指','张掌 1.5 秒，再双手合十','握拳 1.25 秒，再张掌','张掌 1 秒，再握拳'];
+const colors=['#ff9969','#a1dbff','#ffe29b','#d6aeff','#97f9cb','#ffbe8f'];
+type Phase='idle'|'charging'|'ready'|'casting'|'stunned';
 
-const App: React.FC = () => {
-  const [gameState, setGameState] = useState<GameState>('IDLE');
-  const [candidateSkills, setCandidateSkills] = useState<Skill[]>([]);
-  const [primaryCandidate, setPrimaryCandidate] = useState<Skill | null>(null);
-  const [lastCastSkill, setLastCastSkill] = useState<Skill | null>(null);
-  
-  const [logs, setLogs] = useState<CombatLog[]>([]);
-  const [chargeProgress, setChargeProgress] = useState(0);
-  const [feedbackText, setFeedbackText] = useState("");
-  const [isHelpOpen, setIsHelpOpen] = useState(false);
-  
-  const [cameraStatus, setCameraStatus] = useState('正在加载手势模型');
-  const cameraReady = cameraStatus === '已检测到手' || cameraStatus === '请把手放进摄像头画面';
-  const lastHandTime = useRef(0);
-  const chargeStartTime = useRef<number>(0);
-  const readyStartTime = useRef<number>(0);
-  const stunStartTime = useRef<number>(0);
-  const currentGestureRef = useRef<Gesture>(Gesture.NONE);
-  const particleSystemRef = useRef<ParticleSystemHandle>(null);
+export default function App(){
+  const [round,setRound]=useState(0);
+  const [cameraReady,setCameraReady]=useState(false);
+  const battle=useBattleRoom();
+  const {online,room,playerId,cast:sendCast}=battle;
+  const matchKey=online?`online-${room?.code??'lobby'}-${room?.round??0}`:`solo-${round}`;
+  const [duel,setDuel]=useState(opening);
+  const mine=room?.players.find(player=>player.id===playerId);
+  const peer=room?.players.find(player=>player.id!==playerId);
+  const result=online?(room?.phase==='ended'?(room.winner===playerId?'胜利':'落败'):''):duel.result;
+  const canPlay=online?room?.phase==='active' && cameraReady:!result;
+  const [trackedSeal,setTrackedSeal]=useState(Gesture.NONE);
+  const [cameraCast,setCameraCast]=useState(false);
+  const [castId,setCastId]=useState(0);
+  const [selected,setSelected]=useState(0);
+  const [phase,setPhase]=useState<Phase>('idle');
+  const [skill,setSkill]=useState<Skill|null>(null);
+  const [charging,setCharging]=useState<Skill|null>(null);
+  const [progress,setProgress]=useState(0);
+  const [guide,setGuide]=useState(false);
+  const candidates=useRef<Skill[]>([]);
+  const chargeStart=useRef(0);
+  const lastStartSeen=useRef(0);
+  const releaseDeadline=useRef(0);
+  const recovery=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const castLock=useRef(false);
 
-  const socket = useRef<Socket | null>(null);
-  const [online, setOnline] = useState(false);
-  const [room, setRoom] = useState<any>(null);
-  const [code, setCode] = useState('');
-  const [notice, setNotice] = useState('');
-  const lastHit = useRef('');
-  const requestNumber = useRef(0);
-  const connect = () => {
-    if (socket.current) return;
-    const client = io({ reconnection: false });
-    socket.current = client;
-    setOnline(true);
-    client.on('notice',setNotice);
-    client.on('connect_error',()=>setNotice('连接失败，请返回单机后重试'));
-    client.on('disconnect',()=>{setRoom(null);setNotice('连接已断开');});
-    client.on('left',(message:string)=>{setRoom(null);setNotice(message);lastHit.current='';});
-    client.on('state',(state:any)=>{
-      setRoom(state);setNotice('');
-      const hit=state.hit;
-      if(hit && lastHit.current!==hit.from+hit.castId){
-        lastHit.current=hit.from+hit.castId;
-        const skill=SKILLS.find(s=>s.id===hit.skillId);
-        if(skill && hit.from!==client.id){
-          particleSystemRef.current?.emitBurst(innerWidth/2,innerHeight/2,skill.element);
-          audioService.playSkillSound(skill.element);
-          addLog('对手施放 '+skill.name,'cast');
-        }
-      }
-    });
-  };
-  const addLog = (text: string, type: 'info' | 'damage' | 'error' | 'cast' = 'info') => {
-    setLogs(prev => [{
-      id: Math.random().toString(),
-      text,
-      type,
-      timestamp: Date.now()
-    }, ...prev].slice(0, 6));
-  };
+  const clearCharge=useCallback(()=>{
+    candidates.current=[];setCharging(null);setProgress(0);
+    audioService.stopChargingSound();
+  },[]);
+  React.useLayoutEffect(()=>{
+    clearTimeout(recovery.current);castLock.current=false;clearCharge();
+    setTrackedSeal(Gesture.NONE);setCameraCast(false);setCastId(0);setPhase('idle');
+    setSkill(null);setSelected(0);setGuide(false);setDuel(opening);
+  },[matchKey,clearCharge]);
+  useEffect(()=>()=>{clearTimeout(recovery.current);audioService.stopChargingSound();},[]);
+  useEffect(()=>{
+    if(guide||!canPlay){
+      setTrackedSeal(Gesture.NONE);clearCharge();
+      setPhase(current=>current==='charging'||current==='ready'?'idle':current);
+    }
+  },[guide,canPlay,clearCharge]);
 
-  const handleGestureUpdate = useCallback((gesture: Gesture, isHandsDetected: boolean) => {
-    if (online && room?.phase !== 'active') return;
-    if (isHandsDetected) lastHandTime.current = Date.now();
-    if (!isHandsDetected && Date.now() - lastHandTime.current < 350) return;
-    currentGestureRef.current = gesture;
+  const cast=useCallback((attack:Skill,fromCamera=false)=>{
+    if(!canPlay||guide||castLock.current)return;
+    if(online && (!fromCamera || !sendCast(attack)))return;
+    clearCharge();clearTimeout(recovery.current);
+    castLock.current=true;setCameraCast(fromCamera);setPhase('casting');setSkill(attack);setCastId(id=>id+1);
 
-    if (gameState === 'STUNNED') {
-      if (Date.now() - stunStartTime.current > 1000) { // Longer stun penalty visualization
-         setGameState('IDLE');
-         setFeedbackText("");
-      }
+    recovery.current=setTimeout(()=>{
+      castLock.current=false;setPhase('idle');setSkill(null);
+    },2000);
+  },[canPlay,guide,online,sendCast,clearCharge]);
+
+  const gesture=useCallback((sign:Gesture,hasHands:boolean)=>{
+    if(!canPlay||guide)return;
+    setTrackedSeal(hasHands?sign:Gesture.NONE);
+    if(castLock.current||phase==='stunned')return;
+    const now=performance.now();
+    if(!hasHands){
+      if(candidates.current.length){clearCharge();setPhase('idle');}
       return;
     }
-
-    if ((gameState === 'CHARGING' || gameState === 'READY') && !isHandsDetected) {
-      setGameState('IDLE');
-      setCandidateSkills([]);
-      setPrimaryCandidate(null);
-      setChargeProgress(0);
-      setFeedbackText("BREATH BROKEN");
-      audioService.stopChargingSound();
-      particleSystemRef.current?.stopCharging();
-      return;
+    if(candidates.current.length===0){
+      if(sign===Gesture.NONE)return;
+      const matches=SKILLS.filter(s=>s.startGesture===sign);
+      if(!matches.length)return;
+      candidates.current=matches;chargeStart.current=now;lastStartSeen.current=now;releaseDeadline.current=0;
+      setCharging(matches.reduce((a,b)=>a.chargeTime>b.chargeTime?a:b));
+      setPhase('charging');audioService.startChargingSound();return;
     }
-
-    if (gameState === 'IDLE' && gesture !== Gesture.NONE) {
-      const matches = SKILLS.filter(s => s.startGesture === gesture);
-      
-      if (matches.length > 0) {
-        const longest = matches.reduce((prev, current) => (prev.chargeTime > current.chargeTime) ? prev : current);
-        
-        setCandidateSkills(matches);
-        setPrimaryCandidate(longest);
-        setGameState('CHARGING');
-        
-        chargeStartTime.current = Date.now();
-        audioService.startChargingSound();
-        particleSystemRef.current?.startCharging(longest.element);
-        
-        setFeedbackText(`CONCENTRATION...`); 
-      }
+    const matches=candidates.current;
+    if(sign===matches[0].startGesture)lastStartSeen.current=now;
+    const elapsed=(lastStartSeen.current-chargeStart.current)/1000;
+    const attack=matches.find(s=>s.releaseGesture===sign && elapsed>=s.chargeTime);
+    if(attack){cast(attack,true);return;}
+    if(!releaseDeadline.current && now-lastStartSeen.current>550){
+      clearCharge();setPhase('idle');return;
     }
+    const longest=Math.max(...matches.map(s=>s.chargeTime));
+    setProgress(Math.min(100,Math.round(elapsed/longest*100)));
+    if(elapsed>=longest && !releaseDeadline.current){
+      releaseDeadline.current=now+3000;setPhase('ready');
+      audioService.stopChargingSound();audioService.playChargeComplete();
+    }else if(releaseDeadline.current && now>releaseDeadline.current){
+      clearCharge();setPhase('stunned');audioService.playFizzle();
+      recovery.current=setTimeout(()=>setPhase('idle'),1000);
+    }
+  },[canPlay,guide,phase,cast,clearCharge]);
 
-    if (gameState === 'CHARGING' && primaryCandidate) {
-      const elapsed = (Date.now() - chargeStartTime.current) / 1000;
-      const progress = Math.min((elapsed / primaryCandidate.chargeTime) * 100, 100);
-      setChargeProgress(progress);
-
-      const castableSkill = candidateSkills.find(s => 
-        s.releaseGesture === gesture && elapsed >= s.chargeTime
-      );
-
-      if (castableSkill) {
-         executeCast(castableSkill);
-         return;
-      }
-
-      if (elapsed >= primaryCandidate.chargeTime && gameState !== 'READY') {
-        setGameState('READY');
-        readyStartTime.current = Date.now();
-        setChargeProgress(100);
-        setFeedbackText("TOTAL CONCENTRATION CONSTANT");
-        audioService.stopChargingSound();
-        audioService.playChargeComplete(); 
+  useEffect(()=>{
+    function shortcut(event:KeyboardEvent){
+      if(event.ctrlKey||event.altKey||event.metaKey||event.repeat)return;
+      if(event.code==='Escape'){setGuide(false);return;}
+      if(online||guide||result)return;
+      if(/^Digit[1-6]$/.test(event.code))setSelected(Number(event.code.slice(-1))-1);
+      if(event.code==='Space' && !(event.target instanceof HTMLButtonElement)){
+        event.preventDefault();if(phase==='idle')cast(SKILLS[selected]);
       }
     }
+    window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);
+  },[selected,guide,phase,cast,result,online]);
 
-    if (gameState === 'READY') {
-      const castableSkill = candidateSkills.find(s => s.releaseGesture === gesture);
-
-      if (castableSkill) {
-        executeCast(castableSkill);
-        return;
-      }
-
-      if (Date.now() - readyStartTime.current > 3000) {
-        setGameState('STUNNED');
-        stunStartTime.current = Date.now();
-        setFeedbackText("CHOKED!");
-        audioService.playFizzle();
-        particleSystemRef.current?.stopCharging();
-        addLog(`Breath interrupted!`, 'error');
-        setCandidateSkills([]);
-        setPrimaryCandidate(null);
-        setChargeProgress(0);
-      }
-    }
-
-  }, [gameState, candidateSkills, primaryCandidate, online, room]);
-
-  const executeCast = (skill: Skill) => {
-    if (online) socket.current.emit('cast',{skillId:skill.id,castId:String(++requestNumber.current)});
-    setGameState('CASTING');
-    setLastCastSkill(skill);
-    setFeedbackText(""); // Clear center text to show the big splash
-    particleSystemRef.current?.stopCharging();
-    particleSystemRef.current?.emitBurst(window.innerWidth/2, window.innerHeight/2, skill.element);
-    audioService.playSkillSound(skill.element);
-
-    const dmg = skill.effects.find(e => e.type === 'damage')?.value || 0;
-    addLog(online ? skill.name : `${skill.name}: ${dmg} DAMAGE`, 'damage');
-    
-    setTimeout(() => {
-      setGameState('IDLE');
-      setCandidateSkills([]);
-      setPrimaryCandidate(null);
-      setLastCastSkill(null);
-      setChargeProgress(0);
-      setFeedbackText("");
-    }, 2000); // Longer cast duration for visual flair
-  };
-
-  return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0a0a0a] text-paper-white select-none font-sans">
-      <section style={{position:'absolute',top:'15%',left:8,zIndex:45,background:'#171318ed',color:'white',padding:8,borderLeft:'3px solid #e74c3c',maxWidth:'92vw'}}>
-        {!online ? <button onClick={connect}>双人联机</button> : <>
-          {room ? <>
-            <strong>房间 {room.code}</strong><div>{room.phase==='active' ? '对决中 · 握拳半秒，再伸出食指和中指施放雷击' : room.phase==='waiting' ? '等待双方准备' : '本局结束'}</div><div>{cameraStatus}</div>
-            {room.players.map((p:any)=><div key={p.id}>{p.id===socket.current.id?'我方':'对方'} <progress max={100} value={p.hp}/> {p.hp} HP {p.ready?'已准备':''}</div>)}
-            {room.phase==='ended' && <b>{room.winner===socket.current.id?'胜利':'落败'}</b>}
-            {room.phase!=='active' && <button disabled={!cameraReady} onClick={()=>socket.current.emit('ready')}>{room.phase==='ended'?'再来一局':cameraReady?'准备':'等待摄像头就绪'}</button>}
-            <button onClick={()=>socket.current.emit('leave')}>返回大厅</button>
-          </> : <>
-            <button onClick={()=>socket.current?.emit('create')}>创建房间</button>
-            <input aria-label="房间码" placeholder="六位房间码" style={{color:'black',width:100}} value={code} maxLength={6} onChange={e=>setCode(e.target.value)}/>
-            <button onClick={()=>socket.current?.emit('join',code)}>加入房间</button>
-            <button onClick={()=>{socket.current?.disconnect();socket.current=null;setOnline(false);setNotice('');}}>返回单机</button>
-          </>}
-          <div role="status">{notice}</div>
-        </>}
-      </section>
-      <ParticleSystem ref={particleSystemRef} />
-      
-      {/* Anime Action Lines Background (Only when Casting) */}
-      {gameState === 'CASTING' && (
-        <div className="absolute inset-0 z-10 opacity-30 bg-[radial-gradient(circle,transparent_20%,#fff_120%)] animate-pulse-fast"></div>
-      )}
-      
-      {/* Vignette / Ink Borders */}
-      <div className="absolute inset-0 pointer-events-none z-30 shadow-[inset_0_0_150px_rgba(0,0,0,0.9)]"></div>
-
-      {/* Main Feedback Text (Center) */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center z-30 pointer-events-none">
-         {/* Charging UI */}
-         {gameState !== 'CASTING' && feedbackText && (
-           <h1 className={`text-4xl md:text-6xl font-display tracking-widest transition-all duration-200 text-center drop-shadow-[0_0_10px_rgba(0,0,0,1)]
-             ${gameState === 'STUNNED' ? 'text-gray-500 shake' : ''}
-             ${gameState === 'READY' ? 'text-white scale-110 animate-shake' : ''}
-             ${gameState === 'CHARGING' ? 'text-yellow-400 animate-pulse' : 'text-white'}
-           `}>
-             {feedbackText}
-           </h1>
-         )}
-         
-         {/* Charge Bar */}
-         {(gameState === 'CHARGING' || gameState === 'READY') && (
-           <div className="w-96 h-2 bg-gray-800 border border-white mt-8 rounded-none overflow-hidden relative">
-             <div 
-               className="h-full bg-slayer-red transition-all duration-75 shadow-[0_0_10px_#e74c3c]"
-               style={{ width: `${chargeProgress}%` }}
-             ></div>
-           </div>
-         )}
+  const lastCast=battle.casts[battle.casts.length-1];
+  const castNotice=lastCast?(lastCast.local?'我方施放':'对方施放')+titles[SKILLS.indexOf(lastCast.skill)]:'';
+  const signal=result || (online?battle.notice:duel.notice) || (skill&&!online?titles[SKILLS.indexOf(skill)]:
+    phase==='charging'?'蓄势 '+progress+'%':phase==='ready'?'可以结印':phase==='stunned'?'结印中断':online?castNotice:'');
+  return <main className="duel">
+    <Arena skill={skill} charge={charging} seal={trackedSeal} cameraCast={cameraCast} castId={castId}
+      matchKey={matchKey} battleCasts={online?battle.casts:undefined} enemyDefeated={peer?.hp===0}
+      paused={!online&&guide} onChange={setDuel}/>
+    <header className="mast"><span>栖云观</span><h1>两仪演武坪</h1></header>
+    <section className="vitals" aria-label="双方生命值">
+      {(online?[[mine?.hp??100,'我方'],[peer?.hp??100,'对方']]:[[duel.hp,'青岚道人'],[duel.enemy,'赤霞道人']]).map(([hp,name])=><div key={name}>
+        <label>{name}<b>{hp}</b></label><meter aria-label={String(name)} min="0" max="100" value={hp}/></div>)}
+    </section>
+    <aside className="vision"><HandDetector onReadyChange={setCameraReady} keyboardFallback={!online}
+      onGestureUpdate={gesture} isPaused={guide||(!online&&!!result)}/></aside>
+    <div className={'signal'+(!online&&duel.warning?' warning':'')} role="status">{signal}</div>
+    <footer className="command">
+      {online?<RoomControls battle={battle} cameraReady={cameraReady}/>:<div className="loadout" aria-label="选择法术">{SKILLS.map((s,i)=><button key={s.id}
+        style={{'--ink':colors[i]} as React.CSSProperties} aria-pressed={selected===i}
+        onClick={e=>{setSelected(i);if(e.detail)e.currentTarget.blur();}} title={signs[i]}>
+        <kbd>{i+1}</kbd>{titles[i]}</button>)}</div>}
+      <div className="actions">
+        {!online && (result?<button onClick={()=>setRound(n=>n+1)}>再决一场</button>:<button disabled={phase!=='idle'||guide}
+          onClick={e=>{cast(SKILLS[selected]);if(e.detail)e.currentTarget.blur();}}>释放法术 <kbd>Space</kbd></button>)}
+        {!online && <button onClick={()=>battle.switchMode(true)}>双人联机</button>}
+        <button onClick={()=>setGuide(!guide)} aria-expanded={guide}>印诀谱</button>
       </div>
-
-      {/* ANIME ATTACK NAME CALLOUT (Right Side Vertical) */}
-      {gameState === 'CASTING' && lastCastSkill && (
-        <div className="absolute top-0 right-0 bottom-0 z-50 flex flex-col justify-center items-end pr-8 md:pr-16 animate-in slide-in-from-right duration-300 pointer-events-none">
-            <div className="writing-vertical-rl text-8xl md:text-9xl font-display text-white drop-shadow-[4px_4px_0_#000] tracking-widest" style={{ textShadow: `0 0 20px ${lastCastSkill.color}` }}>
-              {lastCastSkill.japaneseName}
-            </div>
-            <div className="writing-vertical-rl text-2xl font-serif text-slayer-red mt-4 bg-black/50 p-2">
-               {lastCastSkill.name} Form
-            </div>
-        </div>
-      )}
-
-      {/* Impact Flash - Fixed: Removed bg-white so it doesn't stick */}
-      {gameState === 'CASTING' && (
-        <div className="absolute inset-0 z-[60] pointer-events-none animate-flash"></div>
-      )}
-
-      {/* Combat Log (Left Side, styled like subtitles) */}
-      <div className="absolute bottom-32 left-8 z-20 w-96 font-serif text-lg space-y-1 pointer-events-none opacity-80">
-        {logs.map(log => (
-          <div key={log.id} className={`px-3 py-1 bg-black/60 border-l-2 animate-in slide-in-from-left-4 fade-in duration-300
-            ${log.type === 'damage' ? 'border-slayer-red text-red-100' : 
-              log.type === 'error' ? 'border-gray-500 text-gray-400' : 'border-slayer-blue text-blue-100'}`}>
-            <span className="text-xs opacity-50 mr-2">[{new Date(log.timestamp).toLocaleTimeString().split(' ')[0]}]</span>
-            {log.text}
-          </div>
-        ))}
-      </div>
-
-      {/* HUD: Camera & Controls */}
-      <div className="absolute bottom-6 right-6 z-40 flex flex-col items-end gap-2">
-        {/* Camera Widget */}
-        <div className="w-52 h-40 bg-black border-4 border-double border-gray-600 shadow-2xl relative overflow-hidden group">
-          <HandDetector onStatus={setCameraStatus} onGestureUpdate={handleGestureUpdate} isPaused={isHelpOpen} />
-          <div className="absolute top-0 right-0 bg-slayer-red text-white text-[10px] px-2 py-0.5 font-bold tracking-wider pointer-events-none">
-            VISION
-          </div>
-          <div className="absolute bottom-0 inset-x-0 bg-black/80 text-white text-xs text-center py-1 font-mono uppercase tracking-widest border-t border-gray-700 pointer-events-none">
-             {currentGestureRef.current !== 'NONE' ? currentGestureRef.current : 'SEARCHING...'}
-          </div>
-        </div>
-        
-        {/* Help Button */}
-        <button 
-          onClick={() => setIsHelpOpen(true)}
-          className="bg-black hover:bg-slayer-red text-white font-display text-xl px-8 py-2 border-2 border-white transition-all shadow-lg hover:shadow-red-500/50"
-        >
-          SCROLL
-        </button>
-      </div>
-
-      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
-    </div>
-  );
-};
-
-export default App;
-
-
-
-
-
+      {guide&&<section className="guide"><h2>青岚道人的印诀谱</h2><p>{online?'双方准备后，在摄像头前保持起手式，再换印出招。每次命中扣 25 点生命。查看印诀谱时，联机对决继续。':'在摄像头前保持起手式，再换印出招。看见对手结印时，可发出法术在半途截击。'}</p>
+        <p>滚轮向下可低头看手，向上可抬眼看对手。触屏可在场景中上下拖动。</p>
+        {titles.map((n,i)=><p key={n}><b>{n}</b>{signs[i]}</p>)}
+        <button onClick={()=>setGuide(false)}>合上</button></section>}
+    </footer>
+  </main>;
+}
