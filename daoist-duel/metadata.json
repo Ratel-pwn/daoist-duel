@@ -1,0 +1,8 @@
+{
+  "name": "Shinobi Seals: AI Hand Battler",
+  "description": "Master the elemental arts using hand signs. Real-time computer vision recognizes your gestures to cast spells with Gemini-powered combat commentary.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
