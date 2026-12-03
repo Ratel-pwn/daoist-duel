@@ -1,14 +1,13 @@
+
 <!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hand Battle LAN</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Demon Slayer Style AI</title>
+    <script src="/tailwind.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Shojumaru&family=Bangers&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
     <script>
-        window.global = window;
-        var global = window;
       tailwind.config = {
         theme: {
           extend: {
@@ -32,7 +31,7 @@
             animation: {
               'pulse-fast': 'pulse 0.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
               'shake': 'shake 0.5s cubic-bezier(.36,.07,.19,.97) both',
-              'flash': 'flash 0.2s ease-out',
+              'flash': 'flash 0.15s ease-out',
               'float': 'float 3s ease-in-out infinite',
             },
             keyframes: {
@@ -44,7 +43,7 @@
               },
               flash: {
                 '0%': { backgroundColor: 'white', opacity: 0.8 },
-                '100%': { backgroundColor: 'transparent', opacity: 0 }
+                '100%': { backgroundColor: 'white', opacity: 0 }
               },
               float: {
                 '0%, 100%': { transform: 'translateY(0)' },
@@ -79,9 +78,9 @@
         -webkit-text-stroke: 4px black;
       }
     </style>
-  </head>
+</head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+  <script type="module" src="/src/index.tsx"></script>
+</body>
 </html>

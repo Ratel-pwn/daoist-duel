@@ -1,6 +1,7 @@
-const {Server}=require('socket.io');
-const {randomInt}=require('crypto');
-module.exports=function attachBattle(server, SKILLS){
+import { Server } from 'socket.io';
+import { randomInt } from 'node:crypto';
+
+export function attachBattle(server, SKILLS) {
   const io = new Server(server);
   const rooms = new Map();
   io.on('connection', socket => {

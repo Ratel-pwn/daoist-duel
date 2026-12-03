@@ -1,26 +1,37 @@
-# HandGame
+# HandGame · 手势对战
 
-用摄像头识别手势的浏览器游戏。玩家用握拳、剑指等动作蓄力和施法，可以单机练习，也可以和同一 Wi-Fi 上的朋友对战。
+在浏览器中用摄像头识别手势，蓄力后换一个手势释放技能。可以单机练习，也可以与同一 Wi-Fi 下的朋友双人对战。手部画面和坐标都在本机处理，联机服务根据技能 ID 和施法编号结算伤害、冷却与胜负。
 
-## 快速开始
+## 本机试玩
 
-使用 Node.js 22 和 npm。在仓库根目录运行：
+安装 Node.js 22 和 npm，在仓库根目录运行：
 
 ```sh
-cd demo2
-npm ci --registry=https://registry.npmjs.org --replace-registry-host=always
+npm ci
 npm run dev
 ```
 
-在本机打开终端显示的 localhost 地址（默认 `http://localhost:3000`），允许浏览器使用摄像头。Windows 局域网双人对战的服务安装、HTTPS 证书和房间操作见 [demo2 联机指南](demo2/README.md#同一-wi-fi-双人对战)。
+打开终端显示的 localhost 地址，允许使用摄像头。试试握拳至少半秒，再伸出食指和中指施放雷击。模型和识别运行时随游戏提供，无需 API 密钥。
 
-## 项目结构
+## 同一 Wi-Fi 双人对战
 
-| 路径 | 用途 |
-| --- | --- |
-| [`demo2/`](demo2/) | 主试玩版本，含单机练习、双人房间、技能特效和本地手势模型。 |
-| [`demo1/`](demo1/) | 早期单机原型，可选 Gemini 战斗播报。参见 [运行说明](demo1/README.md)。 |
-| [`lan-game/`](lan-game/) | 为 `demo2` 提供对战结算，也可独立启动简版道场。目录中还保留早期 WebRTC 原型。参见 [服务说明](lan-game/README.md)。 |
-| [`gesture_types.yaml.txt`](gesture_types.yaml.txt) · [`gesture_types.yaml2.html.txt`](gesture_types.yaml2.html.txt) | 手势与技能设计资料。 |
+1. 房主完成依赖安装后，在 Windows PowerShell 7 中运行 `pwsh -File ./lan.ps1`。多网卡电脑可指定 Wi-Fi 的实际 IPv4，例如 `pwsh -File ./lan.ps1 -Address 192.168.1.20`。保持终端打开，并允许 Node.js 在专用网络上接受连接。
+2. 脚本会在 `.lan/` 生成有效期 60 天的本地证书。把 `handGame.cer` 发给另一台设备，并在两台测试设备上信任它。Windows 可导入当前用户的「受信任的根证书颁发机构」。私钥 `server.pfx` 留在房主电脑。
+3. 房主打开 `https://localhost:3443`，朋友打开终端显示的 Network 地址。双方允许摄像头权限，点击「双人联机」。一方创建房间，另一方输入六位房间码加入。
+4. 双方点击「准备」后开始对战。每人 100 HP，每次命中扣 25 HP，全技能共用 1 秒冷却。结算后双方点击「再来一局」即可重开。
 
-`demo2` 的摄像头画面和手部坐标在各自浏览器中处理。联机时，服务器根据玩家提交的技能 ID 和施法编号结算伤害、冷却与胜负。
+摄像头需要 localhost 或浏览器信任的 HTTPS。若能打开页面但画面黑屏，请检查浏览器证书提示、站点摄像头权限和系统摄像头权限。证书过期后移除 `.lan/server.pfx`，重新运行脚本并信任新证书。
+
+## 构建与预览
+
+```sh
+npm run build
+npm start
+```
+
+构建产物位于 `dist/`。默认在 `http://127.0.0.1:5000` 预览，端口可通过 `PORT` 设置。开发和预览服务都提供同源 Socket.IO 房间。
+
+## 代码位置
+
+- [游戏源码](src/) 包含 React 界面、摄像头识别、音效和特效。[技能表](src/types.ts) 定义手势组合和蓄力时间，[对战服务](src/server/battle.js) 处理房间和回合结算。
+- [静态资源](public/) 包含手势模型、MediaPipe WASM 和页面样式脚本。

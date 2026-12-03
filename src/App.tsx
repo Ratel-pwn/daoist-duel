@@ -1,5 +1,6 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { io, type Socket } from 'socket.io-client';
 import HandDetector from './components/HandDetector';
 import ParticleSystem, { ParticleSystemHandle } from './components/ParticleSystem';
 import HelpModal from './components/HelpModal';
@@ -28,7 +29,7 @@ const App: React.FC = () => {
   const currentGestureRef = useRef<Gesture>(Gesture.NONE);
   const particleSystemRef = useRef<ParticleSystemHandle>(null);
 
-  const socket = useRef<any>(null);
+  const socket = useRef<Socket | null>(null);
   const [online, setOnline] = useState(false);
   const [room, setRoom] = useState<any>(null);
   const [code, setCode] = useState('');
@@ -37,8 +38,7 @@ const App: React.FC = () => {
   const requestNumber = useRef(0);
   const connect = () => {
     if (socket.current) return;
-    if (!(window as any).io) { setOnline(true); setNotice("联机服务未加载，请检查服务依赖并刷新页面"); return; }
-    const client = (window as any).io({reconnection:false});
+    const client = io({ reconnection: false });
     socket.current = client;
     setOnline(true);
     client.on('notice',setNotice);
