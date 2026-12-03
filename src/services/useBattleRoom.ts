@@ -24,9 +24,10 @@ interface Snapshot {
 }
 const lobby:Snapshot={room:null,casts:[]};
 
-export function useBattleRoom() {
-  const [online,setOnline]=useState(false);
+export function useBattleRoom(mode:'solo'|'create'|'join') {
+  const online=mode!=='solo';
   const [playerId,setPlayerId]=useState<string>();
+  const [closed,setClosed]=useState(false);
   const [notice,setNotice]=useState('');
   const [snapshot,setSnapshot]=useState<Snapshot>(lobby);
   const socket=useRef<Socket|null>(null);
@@ -36,12 +37,16 @@ export function useBattleRoom() {
     if(!online)return;
     const client=io({autoConnect:false,reconnection:false});
     socket.current=client;
-    client.on('connect',()=>{setPlayerId(client.id);setNotice('');});
-    client.on('connect_error',()=>setNotice('连接失败，请返回单机后重试'));
-    client.on('disconnect',()=>{
-      setPlayerId(undefined);setSnapshot(lobby);setNotice('连接已断开，请返回单机后重试');
+    client.on('connect',()=>{
+      setPlayerId(client.id);
+      setNotice('');
+      if(mode==='create')client.emit('create');
     });
-    client.on('left',(message:string)=>{setSnapshot(lobby);setNotice(message);});
+    client.on('connect_error',()=>{setClosed(true);setNotice('无法连接对战服务，请返回主界面后重试');});
+    client.on('disconnect',()=>{
+      setPlayerId(undefined);setSnapshot(lobby);setClosed(true);setNotice('连接已断开，请重新进入房间');
+    });
+    client.on('left',(message:string)=>{setSnapshot(lobby);setClosed(true);setNotice(message);});
     client.on('notice',setNotice);
     client.on('state',(room:BattleRoom)=>{
       const playerId=client.id;
@@ -62,11 +67,7 @@ export function useBattleRoom() {
       client.disconnect();
       socket.current=null;
     };
-  },[online]);
-
-  const switchMode=useCallback((enabled:boolean)=>{
-    setPlayerId(undefined);setNotice('');setSnapshot(lobby);setOnline(enabled);
-  },[]);
+  },[online,mode]);
   const cast=useCallback((skill:Skill)=>{
     if(!socket.current?.connected || snapshot.room?.phase!=='active')return false;
     socket.current.emit('cast',{skillId:skill.id,castId:String(++sequence.current)});
@@ -74,10 +75,8 @@ export function useBattleRoom() {
   },[snapshot.room?.phase]);
 
   return {
-    online,connected:!!playerId,notice,...snapshot,playerId,switchMode,cast,
-    create:()=>socket.current?.emit('create'),
+    online,connected:!!playerId,closed,notice,...snapshot,playerId,cast,
     join:(code:string)=>socket.current?.emit('join',code),
     ready:()=>socket.current?.emit('ready'),
-    leave:()=>socket.current?.emit('leave'),
   };
 }

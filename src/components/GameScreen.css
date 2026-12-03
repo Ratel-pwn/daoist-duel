@@ -1,0 +1,114 @@
+@font-face {
+  font-family: Duel Brush;
+  src: url('/media/ui/duel-title.woff') format('woff');
+  font-display: swap;
+}
+.game-screen {
+  --paper: #f4dfb1;
+  --brass: #b99459;
+  --serif: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: auto;
+  color: var(--paper);
+  font-family: var(--serif);
+  background: linear-gradient(90deg, #0e272685, transparent 47%),
+    #283c37 url('/media/ui/courtyard.webp') center / cover no-repeat;
+}
+.ink-panel {
+  width: clamp(275px, 30vw, 535px);
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: clamp(10px, 1.5vh, 22px);
+  padding: max(24px, 6vh) clamp(20px, 3vw, 64px);
+}
+.home-screen .ink-panel {width: clamp(320px, 34vw, 580px); justify-content: flex-start; padding-top: 10vh}
+.game-title {padding-left: .65vw; margin-bottom: clamp(28px, 7vh, 92px); text-shadow: 0 2px 9px #172d26}
+.game-title span {font-weight: 700; font-size: clamp(22px, 2.35vw, 41px); letter-spacing: .09em}
+.game-title h1, .result-title h1 {
+  font-family: "Duel Brush", KaiTi, var(--serif);
+  font-weight: normal;
+  white-space: nowrap;
+  margin: .08em 0;
+  line-height: 1.08;
+}
+.game-title h1 {font-size: clamp(52px, 5.7vw, 102px)}
+.game-title::after {
+  content: ""; display: block; height: clamp(5px, .75vw, 12px); width: 62%;
+  background: #ad4327; transform: rotate(-4deg);
+  clip-path: polygon(0 88%, 21% 45%, 65% 0, 54% 47%, 100% 10%, 42% 99%, 47% 64%);
+}
+.menu-actions {display: grid; gap: clamp(13px, 3.7vh, 38px)}
+.plaque-button {
+  --edge: polygon(0 17%, 2% 15%, 3.5% 0, 96.5% 0, 98% 15%, 100% 17%, 100% 83%, 98% 85%, 96.5% 100%, 3.5% 100%, 2% 85%, 0 83%);
+  --fill: linear-gradient(110deg, #142c28ed, #273932e8);
+  position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: clamp(48px, 9.4vh, 96px); padding: 8px 12px;
+  clip-path: var(--edge); border: 0; background: var(--brass); color: var(--paper);
+  font: 700 clamp(23px, 2.4vw, 43px)/1.2 var(--serif); letter-spacing: .09em;
+}
+.plaque-button::before, .plaque-button::after {content: ""; position: absolute; z-index: -1; clip-path: var(--edge); pointer-events: none}
+.plaque-button::before {inset: 1.5px; background: var(--fill)}
+.plaque-button.primary {
+  --fill: linear-gradient(125deg, #dfbf88, #f5e4be 52%, #e4c290);
+  color: #263029;
+}
+.plaque-button.primary::after {inset: 4px; border: 1px solid #8a613e; opacity: .72}
+.plaque-button svg {width: 1.15em; height: 1.15em; margin-right: .65em; fill: none; stroke: currentColor; stroke-width: 1.75}
+.plaque-button.primary svg {color: #9b4228}
+.plaque-button:not(:disabled):is(:hover,:focus-visible) {--fill: linear-gradient(120deg, #fff1ce, #f6d39a); color: #412b1d; background: #fff2cf}
+.plaque-button:focus-visible span {text-decoration: underline; text-underline-offset: .18em}
+.plaque-button:active:not(:disabled) {transform: translateY(1px)}
+.plaque-button:disabled {cursor: default; filter: saturate(.45); color: #58564c}
+.interlude {display: block}
+.interlude .vision {z-index: 2; top: 4vh}
+.hidden-camera {visibility: hidden; pointer-events: none}
+.result-screen {background-image: url('/media/ui/salute.webp'); background-position: center}
+.result-screen .ink-panel, .room-screen .ink-panel {
+  width: clamp(265px, 29vw, 500px);
+  background: linear-gradient(105deg,#152323fa,#222926f5 89%,#222926e8);
+  border-inline: 1px solid #a8834d; outline: 1px solid #a8834d70; outline-offset: -10px;
+  margin-left: clamp(8px, 1.7vw, 32px);
+}
+.panel-caption {display: flex; align-items: center; justify-content: center; gap: .7em; font-size: clamp(17px,1.8vw,32px); letter-spacing: .12em}
+.panel-caption::before,.panel-caption::after {content: ""; height: 1px; width: 1.8em; background: var(--brass)}
+.result-title {text-align: center}
+.result-title h1 {font-size: clamp(76px,10.4vw,170px); margin-block: .07em}
+.result-title h1.loss {color: #d8c1a4}
+.duel-seal {display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; color: #ce5939; border: 2px solid; font: bold clamp(18px,1.7vw,30px)/1 serif}
+.final-scores {display: grid; margin: 1.4vh 0 3vh}
+.final-scores div {display: flex; align-items: baseline; justify-content: space-between; padding: .36em 0; border-bottom: 1px solid #96794894; font-size: clamp(17px,1.95vw,34px)}
+.final-scores dd {margin: 0; font-family: Georgia, var(--serif); font-variant-numeric: tabular-nums}
+.final-scores small {font-size: .78em}
+.result-screen .menu-actions {gap: clamp(9px,1.8vh,20px)}
+.result-screen .plaque-button, .room-screen .plaque-button {min-height: clamp(46px,8vh,84px); font-size: clamp(21px,2.1vw,38px)}
+.room-title {font: 700 clamp(27px,3vw,52px)/1.2 var(--serif); text-align: center; margin: .35em 0}
+.room-code {display: grid; text-align: center; margin: 0}
+.room-code strong {font: 500 clamp(32px,3.2vw,56px)/1.5 Georgia,serif; letter-spacing: .13em}
+.room-status {text-align: center; line-height: 1.6; margin: .2em 0; color: #edcf99}
+.join-form {display: grid; gap: 12px}
+.join-form input {width: 100%; padding: 12px; font: inherit; background: #122320; color: var(--paper); border: 1px solid var(--brass)}
+.join-form input::placeholder {color: #bfb29b}
+.battle-room-tag {font: 14px var(--serif,SimSun),serif; color: #f1dfb9}
+@media (max-width: 640px) and (orientation: portrait) {
+  .game-screen {background-position: 62% center}
+  .home-screen {background-image: linear-gradient(0deg,#0f211fee,transparent 70%), url('/media/ui/courtyard.webp')}
+  .home-screen .ink-panel {width: min(90%,395px); justify-content: flex-end; padding: 0 16px max(6vh,24px); margin: auto}
+  .game-title {margin: 0 0 2vh}
+  .home-screen .menu-actions {gap: 10px}
+  .plaque-button {min-height: 52px}
+  .room-screen .ink-panel,.result-screen .ink-panel {width: min(80%,350px); padding-inline: 24px; min-height: auto; margin: max(25vh,128px) auto 5vh}
+  .interlude .vision {right: 12px; top: 10px}
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .ink-panel,.home-screen .ink-panel {padding-top: 14px; padding-bottom: 14px; justify-content: center}
+  .game-title {margin-bottom: 8px}
+  .menu-actions,.ink-panel {gap: 8px}
+  .result-title h1 {font-size: 60px}
+  .final-scores {margin: 0 0 4px}
+  .result-screen .plaque-button,.room-screen .plaque-button,.plaque-button {min-height: 38px}
+}
