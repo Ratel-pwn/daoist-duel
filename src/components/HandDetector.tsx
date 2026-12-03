@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { DrawingUtils, FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { Gesture } from '../types';
 import { recognizeGesture } from './recognizeGesture';
+import {readHandFrame, type HandFrame} from './handTracking';
 import './HandDetector.css';
 
 interface HandDetectorProps {
+  hands: React.RefObject<HandFrame|null>;
   onGestureUpdate: (gesture: Gesture, isHandsDetected: boolean) => void;
   isPaused: boolean;
   keyboardFallback?: boolean;
@@ -71,6 +73,7 @@ export default function HandDetector(props: HandDetectorProps) {
     function stop() {
       if (stopped) return;
       stopped = true;
+      callbacks.current.hands.current = null;
       cancelAnimationFrame(frame);
       window.clearTimeout(playbackTimer);
       video.removeEventListener('error', videoFailed);
@@ -173,23 +176,30 @@ export default function HandDetector(props: HandDetectorProps) {
       const activeModel = model;
       let previousTime = -1;
       let lastInference = -Infinity;
+      let inferenceInterval = 33;
       report('ready', '请将手放入画面');
 
       const predict = (now: number) => {
         if (stopped) return;
         if (callbacks.current.isPaused) {
+          callbacks.current.hands.current = null;
           if (previousStatus?.message !== '手势识别已暂停') {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             report('ready', '手势识别已暂停');
           }
-        } else if (video.readyState >= 2 && video.videoWidth && video.videoHeight &&
-                   previousTime !== video.currentTime && now - lastInference >= 80) {
+        } else if (!tracks.every(track => track.muted) && video.readyState >= 2 && video.videoWidth && video.videoHeight &&
+                   previousTime !== video.currentTime && now - lastInference >= inferenceInterval) {
           previousTime = video.currentTime;
           lastInference = now;
           if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
           if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
           try {
-            const { landmarks } = activeModel.detectForVideo(video, now);
+            const start = performance.now();
+            const result = activeModel.detectForVideo(video, now);
+            inferenceInterval = Math.min(80, Math.max(33, (performance.now()-start)*2));
+            const {landmarks} = result;
+            const {hands} = callbacks.current;
+            hands.current = readHandFrame(result, video.videoWidth/video.videoHeight, performance.now(), hands.current);
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             for (const hand of landmarks) {
               drawing.drawConnectors(hand, HandLandmarker.HAND_CONNECTIONS, { color: '#f7edd7', lineWidth: 2 });
@@ -202,6 +212,13 @@ export default function HandDetector(props: HandDetectorProps) {
             fail('手势识别中断，请重试');
             return;
           }
+        } else if (callbacks.current.hands.current && now-callbacks.current.hands.current.time>1500) {
+          // Clear a frozen video in the capture loop. A slow render frame by
+          // itself says nothing about whether the hand has left the camera.
+          callbacks.current.hands.current = null;
+          ctx.clearRect(0,0,canvas.width,canvas.height);
+          callbacks.current.onGestureUpdate(Gesture.NONE,false);
+          report('loading','等待摄像头画面');
         }
         frame = requestAnimationFrame(predict);
       };
