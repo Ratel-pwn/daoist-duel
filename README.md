@@ -1,18 +1,18 @@
 <div align="center">
 
-# ☯️ HandGame · 两仪演武坪
+# ☯️ 道法格斗 · Daoist Duel
 
 **以手结印，以炁斗法 —— 基于摄像头实时手势识别的第一人称 3D 东方道法格斗游戏**
 
-[![GitHub Repo](https://img.shields.io/badge/GitHub-Ratel--pwn%2FhandGame-1f2937?style=for-the-badge&logo=github)](https://github.com/Ratel-pwn/handGame)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-Ratel--pwn%2Fdaoist--duel-1f2937?style=for-the-badge&logo=github)](https://github.com/Ratel-pwn/daoist-duel)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL%203D-049ef4?style=for-the-badge&logo=threedotjs&logoColor=white)](https://threejs.org/)
 [![MediaPipe](https://img.shields.io/badge/MediaPipe-本地手势识别-0097A7?style=for-the-badge&logo=google&logoColor=white)](https://developers.google.com/mediapipe)
 [![React 19](https://img.shields.io/badge/React-19-20232a?style=for-the-badge&logo=react&logoColor=61dafb)](https://react.dev/)
 [![Socket.IO](https://img.shields.io/badge/Socket.IO-局域网联机-010101?style=for-the-badge&logo=socketdotio)](https://socket.io/)
 
-> 🔗 **项目仓库地址（欢迎 Star & 分享传播）**：[https://github.com/Ratel-pwn/handGame](https://github.com/Ratel-pwn/handGame)
+> 🔗 **项目仓库地址（欢迎 Star & 分享传播）**：[https://github.com/Ratel-pwn/daoist-duel](https://github.com/Ratel-pwn/daoist-duel)
 
-![两仪演武坪主界面](docs/screenshots/home.png)
+![道法格斗主界面](docs/screenshots/home.png)
 
 </div>
 
@@ -22,7 +22,7 @@
 
 在无数中国古典志怪笔记与道门传说中，真正令人心驰神往的，往往不是冰冷的数值碰撞，而是**「掐诀念咒、符箓破空、掌中雷火」**的那份东方玄奇与仪式感。
 
-**《HandGame · 两仪演武坪》**的创作灵感深植于两条文化脉络：
+**《道法格斗 · Daoist Duel》**的创作灵感深植于两条文化脉络：
 
 - **道学两仪与掐诀行法**
   取意道家「太极生两仪，两仪生四象，四象演八卦」的宇宙观，以及道门「手印诀目」传统。玩家立身于云雾缭绕的**栖云观**太极八卦演武坪上，不再只是敲击键盘，而是亲自在摄像头前**起势蓄炁、变印结诀**——剑指唤青霆、合掌引太阴、三角起离火，将身体动作化作道法流转的媒介。
@@ -93,14 +93,14 @@
 
 ## 🗺️ 后续规划（Roadmap）
 
-《两仪演武坪》目前处于持续演化阶段，接下来将围绕**中国道学 × 传统志怪 × 体感结印格斗**逐步拓展以下核心玩法：
+《道法格斗》目前处于持续演化阶段，接下来将围绕**中国道学 × 传统志怪 × 体感结印格斗**逐步拓展以下核心玩法：
 
 - [ ] **🎭 更多角色与流派设计**：打造多位性格与法脉迥异的可选角色（如符箓派、雷法派、剑修、狐仙/山灵等志怪客卿），赋予专属外观模型、特色手印招式与差异化战斗机制。
 - [ ] **👹 PVE 志怪降妖模式**：取材传统志怪典故，加入山野精怪、古观邪祟与多阶段 Boss 战，设计「识破妖术 → 结印破阵 → 镇压收服」的沉浸式单人/合作历练玩法。
 - [ ] **🏃 施法移动与身法走位**：突破当前站桩对决框架，引入步罡踏斗、御风闪避与**移动中结印施法**，结合弹道闪躲、距离拉扯与地形法阵，提升立体格斗深度。
 - [ ] **✨ 手印扩展与联机深化**：扩充更多道门经典手诀与变招连携，优化摄像头手势识别鲁棒性，并逐步探索公网联机匹配、战绩观战与法宝系统。
 
-> 💡 如果你对**志怪角色设定、道家手印创意或 PVE 机制**有任何灵感，欢迎在 [GitHub Issues](https://github.com/Ratel-pwn/handGame/issues) 留言交流！
+> 💡 如果你对**志怪角色设定、道家手印创意或 PVE 机制**有任何灵感，欢迎在 [GitHub Issues](https://github.com/Ratel-pwn/daoist-duel/issues) 留言交流！
 
 ---
 
@@ -114,8 +114,8 @@
 ### 1. 克隆项目并本机试玩
 
 ```bash
-git clone https://github.com/Ratel-pwn/handGame.git
-cd handGame
+git clone https://github.com/Ratel-pwn/daoist-duel.git
+cd daoist-duel
 npm ci
 npm run dev
 ```
@@ -165,7 +165,7 @@ npm start
 - **实时联机对战**：Socket.IO 同源房间状态与回合判定
 
 ```text
-handGame/
+daoist-duel/
 ├── docs/screenshots/        # README 实机展示截图
 ├── public/
 │   ├── media/               # 3D 道人模型 (qinglan.glb)、界面美术与实机演示 GIF
@@ -186,7 +186,7 @@ handGame/
 
 如果你喜欢这种**将中国传统文化、道家手印与现代 Web 3D 体感结合**的尝试，欢迎：
 
-- ⭐ 点亮 Star 支持项目持续更新：[https://github.com/Ratel-pwn/handGame](https://github.com/Ratel-pwn/handGame)
-- 📢 把仓库地址分享给喜欢国风志怪、创意交互或体感游戏的朋友：`https://github.com/Ratel-pwn/handGame`
-- 🐛 通过 [Issues](https://github.com/Ratel-pwn/handGame/issues) 反馈手势识别体验、Bug，或提出新的角色 / 志怪 Boss / 手印招式构想
-- 🤝 提交 Pull Request 一起完善《两仪演武坪》！
+- ⭐ 点亮 Star 支持项目持续更新：[https://github.com/Ratel-pwn/daoist-duel](https://github.com/Ratel-pwn/daoist-duel)
+- 📢 把仓库地址分享给喜欢国风志怪、创意交互或体感游戏的朋友：`https://github.com/Ratel-pwn/daoist-duel`
+- 🐛 通过 [Issues](https://github.com/Ratel-pwn/daoist-duel/issues) 反馈手势识别体验、Bug，或提出新的角色 / 志怪 Boss / 手印招式构想
+- 🤝 提交 Pull Request 一起完善《道法格斗》！
