@@ -12,7 +12,7 @@ export default function App() {
     </Suspense>
   ) : (
     <GameScreen home>
-      <header className="game-title"><span>栖云观</span><h1>两仪演武坪</h1></header>
+      <header className="game-title"><span>栖云观 · 两仪演武坪</span><h1>道法格斗</h1></header>
       <nav className="menu-actions" aria-label="选择对战方式">
         <PlaqueButton primary icon="solo" onClick={() => setMode('solo')}>电脑对战</PlaqueButton>
         <PlaqueButton icon="create" onClick={() => setMode('create')}>创建房间</PlaqueButton>
