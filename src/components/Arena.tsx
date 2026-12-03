@@ -11,7 +11,6 @@ import {createSpellAtmosphere} from './SpellAtmosphere';
 import {createDuelRenderer} from './DuelRenderer';
 import {createEyeCamera} from './EyeCamera';
 import {sealNames} from './handSeals';
-import type {HandFrame} from './handTracking';
 import {lightDuel} from './DuelLighting';
 import {audioService} from '../services/audioService';
 import type {BattleCast} from '../services/useBattleRoom';
@@ -89,13 +88,12 @@ function createImpact(scene:T.Scene){
 
 type RivalPhase='waiting'|'charging'|'flying'|'countered';
 interface ArenaProps {
-  hands:React.RefObject<HandFrame|null>;
   skill:Skill|null; charge:Skill|null; seal:Gesture; cameraCast:boolean; castId?:number; paused?:boolean;
   matchKey:string; battleCasts?:BattleCast[]; enemyDefeated?:boolean;
   onChange:(duel:Duel)=>void;
 }
 
-export default function Arena({hands,skill,charge,seal,cameraCast,castId,paused=false,matchKey,battleCasts,enemyDefeated,onChange}:ArenaProps) {
+export default function Arena({skill,charge,seal,cameraCast,castId,paused=false,matchKey,battleCasts,enemyDefeated,onChange}:ArenaProps) {
   const host=useRef<HTMLDivElement>(null);
   const sealLabel=useRef<HTMLOutputElement>(null);
   const inputs=useRef({skill,charge,seal,cameraCast,castId,paused,matchKey,battleCasts,enemyDefeated});
@@ -277,12 +275,8 @@ export default function Arena({hands,skill,charge,seal,cameraCast,castId,paused=
       }
       // Let the finished seal draw back just before its projectile leaves.
       const strokeAge=fireAt-clock<=.19 ? clock-fireAt : clock-playerCast;
-      const tracked=input.paused ? undefined : hands.current ?? undefined;
-      // Camera actions use the measured pose even during a spell animation.
-      // Keyboard casts and the opponent keep their authored motions.
-      const fallback=input.cameraCast || input.seal!==Gesture.NONE ? Gesture.NONE : playerSeal;
-      player.pose(duel.result?Gesture.NONE:fallback,clock,dt,strokeAge,tracked,camera);
-      rival.pose(duel.result?Gesture.NONE:rivalSeal,clock,dt,clock-rivalCast);
+      player.pose(duel.result?Gesture.NONE:playerSeal,clock,dt,strokeAge,0);
+      rival.pose(duel.result?Gesture.NONE:rivalSeal,clock,dt,clock-rivalCast,0);
       previous=input.skill;lastCastId=input.castId??0;
       if(received){
         while(consumedCasts<received.length)showBattleCast(received[consumedCasts++]);
@@ -337,7 +331,7 @@ export default function Arena({hands,skill,charge,seal,cameraCast,castId,paused=
       });
       resources.forEach(resource=>resource.dispose());renderer.dispose();renderer.domElement.remove();
     };
-  },[onChange,hands]);
+  },[onChange]);
   return <>
     <div ref={host} className="world"/>
     <output className="hand-seal" aria-label="当前手印" ref={sealLabel} hidden/>

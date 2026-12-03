@@ -3,7 +3,6 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {Gesture} from '../types';
 import {createDaoistHead} from './DaoistHead';
 import {makeHand,HandShape} from './DaoHands';
-import type {HandFrame} from './handTracking';
 import {makeVestments,makeSleeve} from './DaoRobes';
 import faceDimensions from './model/DaoistFaces.json';
 
@@ -44,7 +43,7 @@ export function createDaoist(enemy=false,eyeView=false){
   const goal=v(),targetElbow=v(),wristBase=v(),q=new T.Quaternion(),euler=new T.Euler(0,0,0,'YXZ');
   const wrists:[T.Object3D,T.Object3D]=[arms[0].wrist,arms[1].wrist];
   let initialized=false;
-  function pose(gesture:Gesture,time:number,dt:number,castAge:number,hands?:HandFrame,camera?:T.PerspectiveCamera){
+  function pose(gesture:Gesture,time:number,dt:number,castAge:number,_moving=0){
     const weight=initialized?1-Math.exp(-19*Math.min(.2,Math.max(0,dt))):1;
     let push=castAge>=0&&castAge<.56?Math.sin(Math.PI*castAge/.56)*.092:0;
     let lift=0;
@@ -57,25 +56,11 @@ export function createDaoist(enemy=false,eyeView=false){
     }
     const breath=Math.sin(time*1.85+(enemy?.34:0));
     head.rotation.x=-.018+breath*.009-(eyeView?0:push*.22);head.rotation.y=breath*.008;
-    let trackedCount=0;
-    castOrigin.position.set(0,0,0);
     for(const arm of arms){
       const {side,wrist}=arm;
-      const sample=side===1?hands?.left:hands?.right;
-      if(sample && camera && arm.track(sample,camera)){
-        targetElbow.copy(arm.shoulder).lerp(wrist.position,.48);
-        targetElbow.x+=side*.12;targetElbow.y-=.17;
-        arm.elbow.lerp(targetElbow,weight);
-        wristBase.set(0,-.10,0).applyQuaternion(wrist.quaternion).add(wrist.position);
-        arm.sleeve(arm.shoulder,arm.elbow,wristBase);
-        castOrigin.position.add(wrist.position);trackedCount++;
-        continue;
-      }
-      // A missing hand relaxes independently when its partner is tracked.
-      const armGesture=hands?.left||hands?.right?Gesture.NONE:gesture;
       let spread=.259,y=1.43+breath*.008,z=.318,yaw=-side*.39,roll=side*.24,pitch=.98;
       let elbowX=.443,elbowY=1.59,elbowZ=.058,shape:HandShape='relaxed';
-      switch(armGesture){
+      switch(gesture){
         case Gesture.HANDS_PRAYER:
           spread=.030;y=1.968;z=.497;yaw=-side*Math.PI/2;roll=0;pitch=-.035;
           elbowX=.489;elbowY=1.66;elbowZ=.166;shape='prayer';break;
@@ -101,7 +86,7 @@ export function createDaoist(enemy=false,eyeView=false){
       if(eyeView){
         // Raise the actual wrists to a casting guard. Paired fingertips keep
         // their shared spacing even when the elbows tuck in on a phone.
-        if(armGesture===Gesture.NONE){
+        if(gesture===Gesture.NONE){
           spread=.285;y=2.02+breath*.011;z=.70;
           pitch=.57;roll=side*.35;yaw=-side*.44;
         }else{
@@ -115,7 +100,7 @@ export function createDaoist(enemy=false,eyeView=false){
         if(gesture!==Gesture.HANDS_PRAYER&&gesture!==Gesture.TRIANGLE)spread*=1-.38*compact;
         z+=.13*compact;elbowX*=1-.15*compact;elbowY+=.115;elbowZ+=.16;
       }
-      if(armGesture!==Gesture.NONE){z+=push;y+=lift+breath*.003;}
+      if(gesture!==Gesture.NONE){z+=push;y+=lift+breath*.003;}
       goal.set(side*spread,y,z);
       wrist.position.lerp(goal,weight);
       q.setFromEuler(euler.set(pitch,yaw,roll,'YXZ'));wrist.quaternion.slerp(q,weight);
@@ -124,12 +109,11 @@ export function createDaoist(enemy=false,eyeView=false){
       wristBase.set(0,-.087,0).applyQuaternion(wrist.quaternion).add(wrist.position);
       arm.sleeve(arm.shoulder,arm.elbow,wristBase);arm.shape(shape,weight);
     }
-    if(trackedCount)castOrigin.position.divideScalar(trackedCount);
-    else castOrigin.position.copy(wrists[0].position).lerp(wrists[1].position,.5);
+    castOrigin.position.copy(wrists[0].position).lerp(wrists[1].position,.5);
     castOrigin.position.y+=.068;castOrigin.position.z+=.09;
     initialized=true;
   }
-  pose(Gesture.NONE,0,0,Infinity);
+  pose(Gesture.NONE,0,0,Infinity,0);
   return {body,castOrigin,wrists,eyes,fitHands,pose};
 }
 

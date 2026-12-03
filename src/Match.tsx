@@ -1,7 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import Arena, {opening} from './components/Arena';
 import HandDetector from './components/HandDetector';
-import type {HandFrame} from './components/handTracking';
 import {RoomScreen} from './components/RoomScreen';
 import {ResultScreen, type Mode} from './components/GameScreen';
 import {useBattleRoom} from './services/useBattleRoom';
@@ -15,7 +14,6 @@ type Phase='idle'|'charging'|'ready'|'casting'|'stunned';
 
 export default function Match({mode,onHome}:{mode:Mode;onHome:()=>void}){
   const [round,setRound]=useState(0);
-  const hands=useRef<HandFrame|null>(null);
   const [cameraReady,setCameraReady]=useState(false);
   const battle=useBattleRoom(mode);
   const {online,room,playerId,cast:sendCast}=battle;
@@ -126,7 +124,7 @@ export default function Match({mode,onHome}:{mode:Mode;onHome:()=>void}){
   const signal=result || (online?battle.notice:duel.notice) || (skill&&!online?titles[SKILLS.indexOf(skill)]:
     phase==='charging'?'蓄势 '+progress+'%':phase==='ready'?'可以结印':phase==='stunned'?'结印中断':online?castNotice:'');
   return <main className={'duel'+(inArena?'':' interlude')}>
-    {inArena && <><Arena hands={hands} skill={skill} charge={charging} seal={trackedSeal} cameraCast={cameraCast} castId={castId}
+    {inArena && <><Arena skill={skill} charge={charging} seal={trackedSeal} cameraCast={cameraCast} castId={castId}
       matchKey={matchKey} battleCasts={online?battle.casts:undefined} enemyDefeated={peer?.hp===0}
       paused={!online&&guide} onChange={setDuel}/>
     <header className="mast"><span>栖云观</span><h1>两仪演武坪</h1></header>
@@ -157,7 +155,7 @@ export default function Match({mode,onHome}:{mode:Mode;onHome:()=>void}){
       waiting={online && !!mine?.ready} disabled={online && !cameraReady}
       onRematch={online ? battle.ready : ()=>setRound(n=>n+1)} onHome={onHome}/>}
     {useCamera && <aside className={'vision'+(result && cameraReady?' hidden-camera':'')}>
-      <HandDetector hands={hands} onReadyChange={setCameraReady} keyboardFallback={!online}
+      <HandDetector onReadyChange={setCameraReady} keyboardFallback={!online}
         onGestureUpdate={gesture} isPaused={guide||!inArena}/>
     </aside>}
   </main>;

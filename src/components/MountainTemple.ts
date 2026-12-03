@@ -102,6 +102,18 @@ export function mountainTemple(scene:T.Scene) {
   const cliff=architecturalMaterial(0x63716c,{flatShading:true});
   // The monastery is cut into connected rock ledges above the moving cloudbank.
   stamp(crag,cliff,vec(0,-5.8,0),vec(23,8.5,23),facing(.22));
+  function plaque(parent:T.Object3D,title:string,position:T.Vector3,yaw:number,width:number){
+    if(typeof document==='undefined')return;
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=144;
+    const ctx=canvas.getContext('2d');if(!ctx)return;
+    ctx.fillStyle='#243633';ctx.fillRect(0,0,512,144);
+    ctx.strokeStyle='#cbad6b';ctx.lineWidth=5;ctx.strokeRect(9,9,494,126);
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#efd593';
+    ctx.font='bold 92px "KaiTi","SimSun",serif';ctx.fillText(title,256,79);
+    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+    const sign=new T.Mesh(new T.PlaneGeometry(width,width*144/512),architecturalMaterial(0xf7e8ca,{map:texture}));
+    sign.position.copy(position);sign.rotation.y=yaw;parent.add(sign);
+  }
   const roofCache=new Map<string,T.BufferGeometry>();
   function hall(x:number,z:number,angle:number,width:number,depth:number,height:number,type:'main'|'gallery'|'gate') {
     const origin=vec(x,0,z), rotation=facing(angle);
@@ -167,6 +179,10 @@ export function mountainTemple(scene:T.Scene) {
     if(type==='main'){
       block(0,height+1.53,0,width*.67,1.85,depth*.45,vermilion);
       roof(width*.80,depth*.73,1.95,height+2.43);
+    }
+    if(type==='main'||type==='gate'){
+      const name=type==='main'?'三清殿':'山门';
+      plaque(world,name,local(0,height+.02,colDepth+.32),angle,type==='main'?2.95:2.25);
     }
     for(const px of new Set([xs[1],xs[xs.length-2]])){
       beam([px,height+.12,colDepth+.48],[px,height-.59,colDepth+.48],.04,wood);
